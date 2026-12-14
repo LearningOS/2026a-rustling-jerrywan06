@@ -2,7 +2,6 @@
 	single linked list merge
 	This problem requires you to merge two ordered singly linked lists into one ordered singly linked list
 */
-// I AM NOT DONE
 
 use std::fmt::{self, Display, Formatter};
 use std::ptr::NonNull;
@@ -69,15 +68,46 @@ impl<T> LinkedList<T> {
             },
         }
     }
-	pub fn merge(list_a:LinkedList<T>,list_b:LinkedList<T>) -> Self
-	{
-		//TODO
-		Self {
-            length: 0,
-            start: None,
-            end: None,
+    pub fn merge(mut list_a: Self, mut list_b: Self) -> Self
+    where
+        T: Ord,
+    {
+        let mut merged = Self::new();
+        merged.length = list_a.length + list_b.length;
+        let mut tail_link = &mut merged.start;
+
+        while let (Some(left), Some(right)) = (list_a.start, list_b.start) {
+            // The two input lists own disjoint chains of live nodes.
+            let (node, source) = if unsafe { left.as_ref().val <= right.as_ref().val } {
+                (left, &mut list_a)
+            } else {
+                (right, &mut list_b)
+            };
+            let head = unsafe { &mut *node.as_ptr() };
+            source.start = head.next.take();
+            *tail_link = Some(node);
+            tail_link = &mut head.next;
         }
-	}
+
+        let remainder = if list_a.start.is_some() {
+            &mut list_a
+        } else {
+            &mut list_b
+        };
+        *tail_link = remainder.start.take();
+        merged.end = remainder.end;
+        merged
+    }
+}
+
+impl<T> Drop for LinkedList<T> {
+    fn drop(&mut self) {
+        while let Some(node) = self.start {
+            // Each node was allocated with Box::into_raw and has one owning list.
+            let head = unsafe { Box::from_raw(node.as_ptr()) };
+            self.start = head.next;
+        }
+    }
 }
 
 impl<T> Display for LinkedList<T>
